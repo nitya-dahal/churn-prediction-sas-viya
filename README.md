@@ -1,8 +1,8 @@
 # Bank Customer Churn Prediction with Random Forest and Gradient Boosting (SAS Viya)
 
-A predictive modelling project that identifies bank customers likely to leave, built in **SAS Viya for Learners** (Model Studio). This repository covers my part of a three-person group project for the module *Data Mining and Predictive Modelling (CT119-3-2-DMPM)*: the **Random Forest** and **Gradient Boosting** models, plus the shared exploratory analysis and pre-processing they build on.
+This is my predictive modelling project that identifies bank customers likely to leave, built in **SAS Viya for Learners** (Model Studio).
 
-**Author:** Nitya Dahal (TP088921)
+## Modals Summary
 
 | | Random Forest (RF-7) | Gradient Boosting (GB-7) |
 |---|---|---|
@@ -16,39 +16,15 @@ Gradient Boosting (GB-7) was the best model across all six algorithms the group 
 
 ---
 
-## Table of contents
-
-1. [Project overview](#project-overview)
-2. [Dataset](#dataset)
-3. [Project settings](#project-settings)
-4. [Exploratory data analysis and pre-processing](#exploratory-data-analysis-and-pre-processing)
-5. [Random Forest](#random-forest)
-6. [Gradient Boosting](#gradient-boosting)
-7. [Results and comparison](#results-and-comparison)
-8. [What drives churn](#what-drives-churn)
-9. [How to rerun the pipeline in SAS Viya](#how-to-rerun-the-pipeline-in-sas-viya)
-10. [Repository contents](#repository-contents)
-11. [Limitations](#limitations)
-
----
-
 ## Project overview
 
 Customer attrition is expensive for retail banks: winning a new customer costs far more than keeping an existing one. In this dataset 2,037 of 10,000 customers (20.4%) left the bank, but the bank does not know in advance who is at risk, so retention offers are either sent to everyone or arrive too late.
 
-The goal is to build and compare classification models that predict the binary target `Exited` (1 = left, 0 = stayed), so that retention effort can be prioritised. The group followed the **Team Data Science Process (TDSP)**. Each member built, tuned, validated and interpreted two algorithms from different model families:
-
-| Member | Algorithms |
-|---|---|
-| **Nitya Dahal (this repo)** | **Random Forest, Gradient Boosting** |
-| Muhammad Sufyan Baig | Logistic Regression, Decision Tree |
-| Wazir Ahmed | Neural Network, Support Vector Machine |
-
-This README covers my two models in detail. The group-level comparison is only mentioned where it gives context.
+The goal is to build and compare classification models that predict the binary target `Exited` (1 = left, 0 = stayed), so that retention effort can be prioritised.
 
 ## Dataset
 
-The data is the **Bank Customer Churn Prediction** dataset (`Churn_Modelling.csv`) by Shantanu Dhakad on [Kaggle](https://www.kaggle.com/datasets/shantanudhakadd/bank-customer-churn-prediction). It was provided through the course and is used here for educational purposes only. The author does not state licence terms on the Kaggle page, so **the CSV is not redistributed in this repository**. Download it from Kaggle (or your course materials) to rerun the project.
+The data is the **Bank Customer Churn Prediction** dataset (`Churn_Modelling.csv`) by Shantanu Dhakad on [Kaggle](https://www.kaggle.com/datasets/shantanudhakadd/bank-customer-churn-prediction). It is used here for educational purposes only. The author does not state licence terms on the Kaggle page, so **the CSV is not redistributed here**.
 
 - 10,000 customer records, 14 columns
 - 10 input variables, 3 identifiers (`RowNumber`, `CustomerId`, `Surname`) and 1 target (`Exited`)
@@ -57,8 +33,6 @@ The data is the **Bank Customer Churn Prediction** dataset (`Churn_Modelling.csv
 - Class balance: 79.6% retained, 20.4% exited
 
 ## Project settings
-
-All pipelines in the group project share the same project-level settings, so every model sees identical data and is compared fairly.
 
 **Variable roles and measurement levels**
 
@@ -304,43 +278,6 @@ Both ensembles agree on the top four drivers of churn: **age, number of products
 
 The highest-risk customers are those aged roughly 41-60, with three or more products, inactive members, and customers in Germany.
 
-## How to rerun the pipeline in SAS Viya
-
-SAS Viya projects cannot be exported as plain code, so rerunning means rebuilding the pipelines in **Model Studio** using the settings above. You need a SAS Viya for Learners account.
-
-1. **Get the data.** Download `Churn_Modelling.csv` from Kaggle or your course materials.
-2. **Create a project.** In SAS Viya, open **Build Models** (Model Studio), create a new project of type *Data Mining and Machine Learning*, and import the CSV as the data source.
-3. **Set variable roles.** Set `RowNumber`, `CustomerId` and `Surname` to **ID**. Set `Exited` to the **target** and `NumOfProducts` to **Nominal**.
-4. **Set project settings.**
-   - *Event-Based Sampling:* enable it with a 50% event proportion.
-   - *Partition Data:* use stratified partitioning with 70% training and 30% validation.
-   - *Rules (Model Comparison):* class selection statistic **Accuracy**, selection depth 10, ROC-based cutoff 0.20, and tick **Override the default classification cutoff** with a value of **0.2**.
-5. **Build the shared pipeline.** Add a **Transformations** node and apply a log transformation to `Age` (this creates `LOG_Age`). Optionally add Data Exploration nodes before and after it to reproduce the EDA.
-6. **Build the Random Forest pipeline.** Connect Random Forest nodes to the Transformations node, one default and eight experiments, and add a **Model Comparison** node. Reproduce RF-7 with 300 trees, probability voting, information gain ratio, depth 10, leaf size 5, 3 inputs per split, in-bag fraction 0.6, 50 bins, autotuning off and seed 12345.
-7. **Build the Gradient Boosting pipeline.** Do the same with Gradient Boosting nodes. Reproduce GB-7 with 200 trees, learning rate 0.05, subsample 0.6, L1 = 0, L2 = 1, depth 4, 2 branches, leaf size 5, 100 quantile bins, early stopping on (misclassification rate), LightGBM off and seed 100.
-8. **Run and compare.** Run each pipeline. The Model Comparison node picks the champion by validation accuracy at the 0.2 cutoff. The tuning experiments are listed in the tuning-results screenshots above.
-
-Results may differ slightly from those reported if the sampling or partition seeds differ.
-
-## Repository contents
-
-```
-.
-├── README.md
-└── docs/
-    └── screenshots/      Pipeline, node-property, error-plot, ROC, variable-importance and EDA screenshots
-```
-
-No `.sas` code is included, because the SAS Viya export does not contain code and all modelling was configured through the Model Studio interface.
-
-## Limitations
-
-- **Balanced validation set.** Accuracy, F1 and lift are measured on a 50/50 sample. They are not directly comparable with performance on the real 80/20 customer base, which is why the 0.2 cutoff is applied.
-- **Small differences between models.** The top models differ by under half a percentage point, so the ranking could change with a different random split.
-- **Manual tuning.** Only eight experiments per algorithm were run, with several settings changed at once, so the champion is a good configuration rather than a proven optimum.
-- **No external test set.** Tuning and selection both used the validation partition.
-- **Single dataset, no deployment.** The project evaluates predictive performance only. Any real improvement in retention would need separate testing of the actions taken.
-
 ## Acknowledgements
 
-Group project by Group Z (Wazir Ahmed, Nitya Dahal, Muhammad Sufyan Baig) under the supervision of Dr. Preethi Subramanian. Dataset by Shantanu Dhakad (Kaggle, 2021).
+Group project by Wazir Ahmed, Nitya Dahal, and Muhammad Sufyan Baig under the supervision of Dr. Preethi Subramanian. Dataset by Shantanu Dhakad (Kaggle, 2021).
